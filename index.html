@@ -744,10 +744,14 @@ let taskMembers=[];
 async function tasksLoad(){
  if(!cloudSession)throw new Error('Connectez-vous avant de charger les tâches.');
  const farm=encodeURIComponent(cloudConfig().farmId);
- const [rows,members]=await Promise.all([
-  sbFetch('/rest/v1/farm_tasks?select=id,title,description,assigned_to,due_date,status,created_by,created_at,updated_at&farm_id=eq.'+farm+'&order=due_date.asc.nullslast,created_at.desc'),
-  sbFetch('/rest/v1/farm_members?select=user_id,display_name,role,active&farm_id=eq.'+farm+'&active=eq.true&order=display_name.asc')
- ]);
+ const rows=await sbFetch('/rest/v1/farm_tasks?select=id,title,description,assigned_to,due_date,status,created_by,created_at,updated_at&farm_id=eq.'+farm+'&order=due_date.asc.nullslast,created_at.desc');
+ let members=[];
+ try{
+  members=await sbFetch('/rest/v1/farm_members?select=user_id,display_name,role,active&farm_id=eq.'+farm+'&active=eq.true&order=display_name.asc');
+ }catch(memberError){
+  taskMembers=[];
+  cloudStatus('Tâches chargées. La liste des membres n’est pas accessible à ce rôle ; les tâches restent consultables.');
+ }
  taskMembers=members||[];
  const byId=new Map(taskMembers.map(m=>[m.user_id,m]));
  const remote=(rows||[]).map(x=>{const m=String(x.description||'').match(/MFC_PRIORITY=(Urgente|Haute|Normale|Basse)/);return {id:x.id,date:x.due_date||'',title:x.title,who:byId.get(x.assigned_to)?.display_name||'',whoId:x.assigned_to||'',priority:m?m[1]:'Normale',done:x.status==='completed',status:x.status,_server:true,_serverId:x.id}});
